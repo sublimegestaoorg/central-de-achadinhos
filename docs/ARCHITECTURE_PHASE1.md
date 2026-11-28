@@ -24,6 +24,7 @@
 ## 4. Marketplaces, Canais e Conformidade
 - **Marketplaces iniciais:** Mercado Livre (`ML_BR`), Shopee (`SHOPEE_BR`) e Amazon (`AMAZON_BR`), com regras iniciais em `compliance_rules` e adaptadores em `src/lib/marketplaces/adapters.ts` validando domínios oficiais sem scraping.
 - **Canais preparados (sem simulação):** Instagram Business (Feed e Stories — preparado para Meta Graph API) e WhatsApp Business (Status, Grupos assistidos e API Oficial Cloud API para mensagens individuais autorizadas com opt-in). Nenhum canal é simulado como conectado e nenhuma automação não oficial do WhatsApp é utilizada.
+- **Inteligência Artificial (fases futuras):** Espaço reservado exclusivamente no backend (`GEMINI_API_KEY` em `.env.example` e `src/lib/env.server.ts`) para integração com **Gemini** nas próximas fases, sem chamadas simuladas na Fase 1.
 
 ## 5. Estado Vazio Real
 - A função `seed_user_workspace` inicializa apenas configurações estruturais (perfil, 3 marketplaces, regras de conformidade e definição dos canais).

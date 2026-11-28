@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState, type ComponentType, type ReactNode } from "react";
 import {
+  BarChart3,
   CalendarDays,
   CheckSquare,
   LayoutDashboard,
@@ -11,8 +12,11 @@ import {
   LogOut,
   Menu,
   Package,
+  Palette,
   PlusCircle,
+  Radar,
   Radio,
+  Send,
   Settings,
   Store,
   X,
@@ -30,17 +34,21 @@ interface NavItem {
 
 const NAV_ITEMS: NavItem[] = [
   { href: "/", label: "Dashboard", shortLabel: "Início", icon: LayoutDashboard },
-  { href: "/produtos", label: "Produtos", shortLabel: "Produtos", icon: Package },
   { href: "/produtos/novo", label: "Novo achadinho", shortLabel: "Novo", icon: PlusCircle },
-  { href: "/aprovacao", label: "Central de aprovação", shortLabel: "Aprovação", icon: CheckSquare },
-  { href: "/calendario", label: "Calendário", shortLabel: "Calendário", icon: CalendarDays },
+  { href: "/produtos", label: "Produtos", shortLabel: "Produtos", icon: Package },
+  { href: "/radar", label: "Radar de ofertas", shortLabel: "Radar", icon: Radar },
+  { href: "/estudio", label: "Estúdio de criação", shortLabel: "Estúdio", icon: Palette },
+  { href: "/aprovacao", label: "Aprovações", shortLabel: "Aprovações", icon: CheckSquare },
+  { href: "/publicacoes", label: "Publicações", shortLabel: "Posts", icon: Send },
+  { href: "/calendario", label: "Calendário", shortLabel: "Agenda", icon: CalendarDays },
   { href: "/marketplaces", label: "Marketplaces", shortLabel: "Lojas", icon: Store },
   { href: "/contas-afiliados", label: "Contas de afiliados", shortLabel: "Afiliados", icon: Link2 },
-  { href: "/canais", label: "Canais de publicação", shortLabel: "Canais", icon: Radio },
+  { href: "/canais", label: "Canais", shortLabel: "Canais", icon: Radio },
+  { href: "/relatorios", label: "Relatórios", shortLabel: "Relatórios", icon: BarChart3 },
   { href: "/configuracoes", label: "Configurações", shortLabel: "Config.", icon: Settings },
 ];
 
-const MOBILE_BOTTOM_ITEMS = [NAV_ITEMS[0]!, NAV_ITEMS[1]!, NAV_ITEMS[2]!, NAV_ITEMS[3]!, NAV_ITEMS[8]!];
+const MOBILE_BOTTOM_ITEMS = [NAV_ITEMS[0]!, NAV_ITEMS[1]!, NAV_ITEMS[2]!, NAV_ITEMS[5]!, NAV_ITEMS[12]!];
 
 export function AppShell({
   userEmail,

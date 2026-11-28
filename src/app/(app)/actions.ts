@@ -200,6 +200,9 @@ export async function createProductAction(input: {
   revalidatePath("/");
   revalidatePath("/produtos");
   revalidatePath("/aprovacao");
+  revalidatePath("/publicacoes");
+  revalidatePath("/radar");
+  revalidatePath("/relatorios");
 
   return {
     ok: true,
@@ -269,6 +272,9 @@ export async function deleteProductAction(productId: string): Promise<ActionResu
   revalidatePath("/");
   revalidatePath("/produtos");
   revalidatePath("/aprovacao");
+  revalidatePath("/publicacoes");
+  revalidatePath("/radar");
+  revalidatePath("/relatorios");
   revalidatePath("/calendario");
   return { ok: true, message: "Produto excluído." };
 }
@@ -558,7 +564,9 @@ export async function createPublicationJobAction(input: {
 
   revalidatePath("/");
   revalidatePath("/aprovacao");
+  revalidatePath("/publicacoes");
   revalidatePath("/calendario");
+  revalidatePath("/relatorios");
   return { ok: true, message: "Publicação registrada na fila." };
 }
 
@@ -609,7 +617,9 @@ export async function reviewPublicationJobAction(input: {
 
   revalidatePath("/");
   revalidatePath("/aprovacao");
+  revalidatePath("/publicacoes");
   revalidatePath("/calendario");
+  revalidatePath("/relatorios");
   return { ok: true, message: "Decisão registrada com sucesso." };
 }
 

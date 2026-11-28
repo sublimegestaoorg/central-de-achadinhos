@@ -8,6 +8,7 @@ export interface ServerEnvStatus {
     amazon: boolean;
     metaGraphApi: boolean;
     whatsappCloudApi: boolean;
+    geminiAi: boolean;
   };
 }
 
@@ -38,6 +39,7 @@ export function getServerEnvStatus(): ServerEnvStatus {
         process.env.WHATSAPP_CLOUD_API_TOKEN?.trim() &&
           process.env.WHATSAPP_PHONE_NUMBER_ID?.trim()
       ),
+      geminiAi: Boolean(process.env.GEMINI_API_KEY?.trim()),
     },
   };
 }
