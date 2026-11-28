@@ -3,10 +3,8 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin.server";
 import { evaluatePublicationCompliance } from "@/lib/compliance/validator";
 import { loadDecryptedIntegrationToken } from "@/lib/security/vault.server";
 import { publishToInstagramGraphApi } from "@/lib/social/instagram.server";
-import {
-  buildPublicationIdempotencyKey,
-  computeNextRetryIso,
-} from "@/lib/scheduler/timezone";
+import { computeNextRetryIso } from "@/lib/scheduler/timezone";
+import { buildPublicationIdempotencyKey } from "@/lib/scheduler/timezone.server";
 import { logEvent } from "@/lib/logger";
 import type {
   ComplianceRule,

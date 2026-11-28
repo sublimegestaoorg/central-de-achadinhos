@@ -20,11 +20,8 @@ import {
   buildCanonicalKeyForProduct,
 } from "@/lib/marketplaces/link-analyzer";
 import { computePublicationContentHash } from "@/lib/security/crypto";
-import {
-  APP_TIMEZONE,
-  buildPublicationIdempotencyKey,
-  parseSaoPauloDateTimeToIso,
-} from "@/lib/scheduler/timezone";
+import { APP_TIMEZONE, parseSaoPauloDateTimeToIso } from "@/lib/scheduler/timezone";
+import { buildPublicationIdempotencyKey } from "@/lib/scheduler/timezone.server";
 import { calculateDiscountPercent } from "@/lib/utils";
 import type {
   ContentGenerationSource,
@@ -106,7 +103,7 @@ export async function createProductAction(input: {
   }>
 > {
   const ctx = await getAuthenticatedActionContext();
-  if ("error" in ctx) return { ok: false, message: ctx.error };
+  if ("error" in ctx) return { ok: false, message: ctx.error ?? "Sessão expirada. Faça login novamente." };
 
   const parsed = productFormSchema.safeParse(input);
   if (!parsed.success) {
@@ -306,7 +303,7 @@ export async function updateProductStatusAction(
   status: ProductStatus
 ): Promise<ActionResult> {
   const ctx = await getAuthenticatedActionContext();
-  if ("error" in ctx) return { ok: false, message: ctx.error };
+  if ("error" in ctx) return { ok: false, message: ctx.error ?? "Sessão expirada. Faça login novamente." };
 
   const { error } = await ctx.supabase
     .from("products")
@@ -336,7 +333,7 @@ export async function updateProductStatusAction(
 
 export async function deleteProductAction(productId: string): Promise<ActionResult> {
   const ctx = await getAuthenticatedActionContext();
-  if ("error" in ctx) return { ok: false, message: ctx.error };
+  if ("error" in ctx) return { ok: false, message: ctx.error ?? "Sessão expirada. Faça login novamente." };
 
   const { error } = await ctx.supabase
     .from("products")
@@ -375,7 +372,7 @@ export async function toggleMarketplaceActiveAction(
   isActive: boolean
 ): Promise<ActionResult> {
   const ctx = await getAuthenticatedActionContext();
-  if ("error" in ctx) return { ok: false, message: ctx.error };
+  if ("error" in ctx) return { ok: false, message: ctx.error ?? "Sessão expirada. Faça login novamente." };
 
   const { error } = await ctx.supabase
     .from("marketplaces")
@@ -400,7 +397,7 @@ export async function createComplianceRuleAction(input: {
   severity: "info" | "warning" | "blocking";
 }): Promise<ActionResult> {
   const ctx = await getAuthenticatedActionContext();
-  if ("error" in ctx) return { ok: false, message: ctx.error };
+  if ("error" in ctx) return { ok: false, message: ctx.error ?? "Sessão expirada. Faça login novamente." };
 
   const parsed = complianceRuleSchema.safeParse(input);
   if (!parsed.success) {
@@ -433,7 +430,7 @@ export async function toggleComplianceRuleAction(
   isActive: boolean
 ): Promise<ActionResult> {
   const ctx = await getAuthenticatedActionContext();
-  if ("error" in ctx) return { ok: false, message: ctx.error };
+  if ("error" in ctx) return { ok: false, message: ctx.error ?? "Sessão expirada. Faça login novamente." };
 
   const { error } = await ctx.supabase
     .from("compliance_rules")
@@ -462,7 +459,7 @@ export async function createAffiliateAccountAction(input: {
   credential_env_ref?: string;
 }): Promise<ActionResult> {
   const ctx = await getAuthenticatedActionContext();
-  if ("error" in ctx) return { ok: false, message: ctx.error };
+  if ("error" in ctx) return { ok: false, message: ctx.error ?? "Sessão expirada. Faça login novamente." };
 
   const parsed = affiliateAccountSchema.safeParse(input);
   if (!parsed.success) {
@@ -515,7 +512,7 @@ export async function createAffiliateAccountAction(input: {
 
 export async function deleteAffiliateAccountAction(accountId: string): Promise<ActionResult> {
   const ctx = await getAuthenticatedActionContext();
-  if ("error" in ctx) return { ok: false, message: ctx.error };
+  if ("error" in ctx) return { ok: false, message: ctx.error ?? "Sessão expirada. Faça login novamente." };
 
   const { error } = await ctx.supabase
     .from("affiliate_accounts")
@@ -543,7 +540,7 @@ export async function updateSocialChannelAction(input: {
   notes?: string;
 }): Promise<ActionResult> {
   const ctx = await getAuthenticatedActionContext();
-  if ("error" in ctx) return { ok: false, message: ctx.error };
+  if ("error" in ctx) return { ok: false, message: ctx.error ?? "Sessão expirada. Faça login novamente." };
 
   const parsed = socialChannelUpdateSchema.safeParse(input);
   if (!parsed.success) {
@@ -608,7 +605,7 @@ export async function createPublicationJobAction(input: {
   scheduled_for?: string;
 }): Promise<ActionResult> {
   const ctx = await getAuthenticatedActionContext();
-  if ("error" in ctx) return { ok: false, message: ctx.error };
+  if ("error" in ctx) return { ok: false, message: ctx.error ?? "Sessão expirada. Faça login novamente." };
 
   const parsed = publicationJobCreateSchema.safeParse(input);
   if (!parsed.success) {
@@ -664,7 +661,7 @@ export async function reviewPublicationJobAction(input: {
   rejectionReason?: string;
 }): Promise<ActionResult> {
   const ctx = await getAuthenticatedActionContext();
-  if ("error" in ctx) return { ok: false, message: ctx.error };
+  if ("error" in ctx) return { ok: false, message: ctx.error ?? "Sessão expirada. Faça login novamente." };
 
   const { data: job, error: fetchErr } = await ctx.supabase
     .from("publication_jobs")
@@ -761,7 +758,7 @@ export async function updatePublicationJobCaptionAction(
   caption: string
 ): Promise<ActionResult> {
   const ctx = await getAuthenticatedActionContext();
-  if ("error" in ctx) return { ok: false, message: ctx.error };
+  if ("error" in ctx) return { ok: false, message: ctx.error ?? "Sessão expirada. Faça login novamente." };
 
   const cleaned = caption.trim();
   if (cleaned.length < 5) {
@@ -838,7 +835,7 @@ export async function updatePublicationJobCaptionAction(
 
 export async function cancelScheduledPublicationAction(jobId: string): Promise<ActionResult> {
   const ctx = await getAuthenticatedActionContext();
-  if ("error" in ctx) return { ok: false, message: ctx.error };
+  if ("error" in ctx) return { ok: false, message: ctx.error ?? "Sessão expirada. Faça login novamente." };
 
   const { data: job } = await ctx.supabase
     .from("publication_jobs")
@@ -885,7 +882,7 @@ export async function cancelScheduledPublicationAction(jobId: string): Promise<A
 
 export async function retryFailedPublicationAction(jobId: string): Promise<ActionResult> {
   const ctx = await getAuthenticatedActionContext();
-  if ("error" in ctx) return { ok: false, message: ctx.error };
+  if ("error" in ctx) return { ok: false, message: ctx.error ?? "Sessão expirada. Faça login novamente." };
 
   const { data: job } = await ctx.supabase
     .from("publication_jobs")
@@ -947,7 +944,7 @@ export async function recordWhatsAppAssistedShareAction(input: {
   state: WhatsAppShareState;
 }): Promise<ActionResult> {
   const ctx = await getAuthenticatedActionContext();
-  if ("error" in ctx) return { ok: false, message: ctx.error };
+  if ("error" in ctx) return { ok: false, message: ctx.error ?? "Sessão expirada. Faça login novamente." };
 
   const { data: job } = await ctx.supabase
     .from("publication_jobs")
@@ -1018,7 +1015,7 @@ export async function toggleComplianceRuleConfirmedAction(
   confirmed: boolean
 ): Promise<ActionResult> {
   const ctx = await getAuthenticatedActionContext();
-  if ("error" in ctx) return { ok: false, message: ctx.error };
+  if ("error" in ctx) return { ok: false, message: ctx.error ?? "Sessão expirada. Faça login novamente." };
 
   const { error } = await ctx.supabase
     .from("compliance_rules")
@@ -1059,7 +1056,7 @@ export async function saveProductContentAction(input: {
   send_to_approval?: boolean;
 }): Promise<ActionResult<{ contentId: string; versionNumber: number }>> {
   const ctx = await getAuthenticatedActionContext();
-  if ("error" in ctx) return { ok: false, message: ctx.error };
+  if ("error" in ctx) return { ok: false, message: ctx.error ?? "Sessão expirada. Faça login novamente." };
 
   const parsed = productContentSaveSchema.safeParse(input);
   if (!parsed.success) {
@@ -1206,6 +1203,10 @@ export async function saveProductContentAction(input: {
   revalidatePath("/publicacoes");
   revalidatePath("/relatorios");
 
+  if (!contentId) {
+    return { ok: false, message: "Não foi possível salvar o conteúdo." };
+  }
+
   return {
     ok: true,
     message: data.send_to_approval
@@ -1233,7 +1234,7 @@ export async function saveCreativeAssetAction(input: {
   caption?: string;
 }): Promise<ActionResult<{ assetId: string }>> {
   const ctx = await getAuthenticatedActionContext();
-  if ("error" in ctx) return { ok: false, message: ctx.error };
+  if ("error" in ctx) return { ok: false, message: ctx.error ?? "Sessão expirada. Faça login novamente." };
 
   const parsed = creativeAssetSaveSchema.safeParse(input);
   if (!parsed.success) {
@@ -1352,7 +1353,7 @@ export async function schedulePublicationJobAction(
   scheduledForLocal: string
 ): Promise<ActionResult> {
   const ctx = await getAuthenticatedActionContext();
-  if ("error" in ctx) return { ok: false, message: ctx.error };
+  if ("error" in ctx) return { ok: false, message: ctx.error ?? "Sessão expirada. Faça login novamente." };
 
   const scheduledIso = parseSaoPauloDateTimeToIso(scheduledForLocal);
   if (!scheduledIso) {
@@ -1470,7 +1471,7 @@ export async function updateBrandSettingsAction(input: {
   publication_templates: PublicationTemplate[];
 }): Promise<ActionResult> {
   const ctx = await getAuthenticatedActionContext();
-  if ("error" in ctx) return { ok: false, message: ctx.error };
+  if ("error" in ctx) return { ok: false, message: ctx.error ?? "Sessão expirada. Faça login novamente." };
 
   const parsed = brandSettingsSchema.safeParse(input);
   if (!parsed.success) {

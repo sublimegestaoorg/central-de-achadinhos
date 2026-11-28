@@ -7,11 +7,8 @@ import {
   verifySignedOAuthState,
 } from "@/lib/security/crypto";
 import { evaluatePublicationCompliance } from "@/lib/compliance/validator";
-import {
-  buildPublicationIdempotencyKey,
-  computeNextRetryIso,
-  parseSaoPauloDateTimeToIso,
-} from "@/lib/scheduler/timezone";
+import { computeNextRetryIso, parseSaoPauloDateTimeToIso } from "@/lib/scheduler/timezone";
+import { buildPublicationIdempotencyKey } from "@/lib/scheduler/timezone.server";
 import { buildWhatsAppAssistedShare } from "@/lib/social/whatsapp";
 
 describe("Fase 3 — Segurança de tokens OAuth e integridade de aprovação", () => {

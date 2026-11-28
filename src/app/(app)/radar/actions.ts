@@ -47,7 +47,7 @@ export async function upsertMonitoredKeywordAction(
   input: z.infer<typeof keywordSchema>
 ): Promise<RadarActionResult> {
   const ctx = await getRadarAuth();
-  if ("error" in ctx) return { ok: false, message: ctx.error };
+  if ("error" in ctx) return { ok: false, message: ctx.error ?? "Sessão expirada. Faça login novamente." };
 
   const parsed = keywordSchema.safeParse(input);
   if (!parsed.success) {
@@ -88,7 +88,7 @@ export async function toggleMonitoredKeywordAction(
   isActive: boolean
 ): Promise<RadarActionResult> {
   const ctx = await getRadarAuth();
-  if ("error" in ctx) return { ok: false, message: ctx.error };
+  if ("error" in ctx) return { ok: false, message: ctx.error ?? "Sessão expirada. Faça login novamente." };
 
   const { error } = await ctx.supabase
     .from("monitored_keywords")
@@ -103,7 +103,7 @@ export async function toggleMonitoredKeywordAction(
 
 export async function deleteMonitoredKeywordAction(id: string): Promise<RadarActionResult> {
   const ctx = await getRadarAuth();
-  if ("error" in ctx) return { ok: false, message: ctx.error };
+  if ("error" in ctx) return { ok: false, message: ctx.error ?? "Sessão expirada. Faça login novamente." };
 
   const { error } = await ctx.supabase
     .from("monitored_keywords")
@@ -135,7 +135,7 @@ export async function createManualOpportunityAction(
   input: z.infer<typeof manualOpportunitySchema>
 ): Promise<RadarActionResult<{ offerId: string }>> {
   const ctx = await getRadarAuth();
-  if ("error" in ctx) return { ok: false, message: ctx.error };
+  if ("error" in ctx) return { ok: false, message: ctx.error ?? "Sessão expirada. Faça login novamente." };
 
   const parsed = manualOpportunitySchema.safeParse(input);
   if (!parsed.success) {
@@ -358,7 +358,7 @@ export async function updateOfferStatusAction(
   isFeatured?: boolean
 ): Promise<RadarActionResult> {
   const ctx = await getRadarAuth();
-  if ("error" in ctx) return { ok: false, message: ctx.error };
+  if ("error" in ctx) return { ok: false, message: ctx.error ?? "Sessão expirada. Faça login novamente." };
 
   const patch: Record<string, unknown> = { status };
   if (isFeatured !== undefined) patch.is_featured = isFeatured;
@@ -386,7 +386,7 @@ export async function convertOfferToAchadinhoAction(
   overrideAffiliateUrl?: string
 ): Promise<RadarActionResult<{ productId: string }>> {
   const ctx = await getRadarAuth();
-  if ("error" in ctx) return { ok: false, message: ctx.error };
+  if ("error" in ctx) return { ok: false, message: ctx.error ?? "Sessão expirada. Faça login novamente." };
   const { supabase, user } = ctx;
 
   const { data: offer } = await supabase
@@ -610,7 +610,7 @@ export async function addProductMonitoringAction(input: {
   notes?: string;
 }): Promise<RadarActionResult> {
   const ctx = await getRadarAuth();
-  if ("error" in ctx) return { ok: false, message: ctx.error };
+  if ("error" in ctx) return { ok: false, message: ctx.error ?? "Sessão expirada. Faça login novamente." };
 
   const { error } = await ctx.supabase.from("product_monitoring").insert({
     user_id: ctx.user.id,
@@ -637,7 +637,7 @@ export async function recordMonitoredPriceCheckAction(
   observedPrice: number
 ): Promise<RadarActionResult> {
   const ctx = await getRadarAuth();
-  if ("error" in ctx) return { ok: false, message: ctx.error };
+  if ("error" in ctx) return { ok: false, message: ctx.error ?? "Sessão expirada. Faça login novamente." };
   if (!Number.isFinite(observedPrice) || observedPrice <= 0) {
     return { ok: false, message: "Informe um preço observado válido." };
   }
@@ -710,7 +710,7 @@ export async function toggleProductMonitoringAction(
   status: "active" | "paused"
 ): Promise<RadarActionResult> {
   const ctx = await getRadarAuth();
-  if ("error" in ctx) return { ok: false, message: ctx.error };
+  if ("error" in ctx) return { ok: false, message: ctx.error ?? "Sessão expirada. Faça login novamente." };
 
   await ctx.supabase
     .from("product_monitoring")
@@ -724,7 +724,7 @@ export async function toggleProductMonitoringAction(
 
 export async function deleteProductMonitoringAction(id: string): Promise<RadarActionResult> {
   const ctx = await getRadarAuth();
-  if ("error" in ctx) return { ok: false, message: ctx.error };
+  if ("error" in ctx) return { ok: false, message: ctx.error ?? "Sessão expirada. Faça login novamente." };
 
   await ctx.supabase
     .from("product_monitoring")
@@ -738,7 +738,7 @@ export async function deleteProductMonitoringAction(id: string): Promise<RadarAc
 
 export async function markRadarAlertReadAction(alertId: string): Promise<RadarActionResult> {
   const ctx = await getRadarAuth();
-  if ("error" in ctx) return { ok: false, message: ctx.error };
+  if ("error" in ctx) return { ok: false, message: ctx.error ?? "Sessão expirada. Faça login novamente." };
 
   await ctx.supabase
     .from("radar_alerts")
@@ -752,7 +752,7 @@ export async function markRadarAlertReadAction(alertId: string): Promise<RadarAc
 
 export async function markAllRadarAlertsReadAction(): Promise<RadarActionResult> {
   const ctx = await getRadarAuth();
-  if ("error" in ctx) return { ok: false, message: ctx.error };
+  if ("error" in ctx) return { ok: false, message: ctx.error ?? "Sessão expirada. Faça login novamente." };
 
   await ctx.supabase
     .from("radar_alerts")
@@ -768,7 +768,7 @@ export async function updateRadarSettingsAction(
   settings: RadarSettings
 ): Promise<RadarActionResult> {
   const ctx = await getRadarAuth();
-  if ("error" in ctx) return { ok: false, message: ctx.error };
+  if ("error" in ctx) return { ok: false, message: ctx.error ?? "Sessão expirada. Faça login novamente." };
 
   const { error } = await ctx.supabase
     .from("profiles")
