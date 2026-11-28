@@ -14,8 +14,11 @@ import {
   EmptyState,
   Input,
 } from "@/components/ui/primitives";
-import { schedulePublicationJobAction } from "@/app/(app)/actions";
-import { formatDateTimeBR } from "@/lib/utils";
+import {
+  cancelScheduledPublicationAction,
+  schedulePublicationJobAction,
+} from "@/app/(app)/actions";
+import { formatSaoPauloDateTime } from "@/lib/scheduler/timezone";
 import type { PublicationJobStatus } from "@/types/database";
 
 export interface CalendarJobItem {
@@ -107,6 +110,15 @@ export function CalendarView({ jobs }: { jobs: CalendarJobItem[] }) {
     setFeedback(null);
     startTransition(async () => {
       const res = await schedulePublicationJobAction(jobId, value);
+      setFeedback({ ok: res.ok, message: res.message });
+    });
+  }
+
+  function handleCancel(jobId: string) {
+    if (!window.confirm("Cancelar este agendamento antes da publicação?")) return;
+    setFeedback(null);
+    startTransition(async () => {
+      const res = await cancelScheduledPublicationAction(jobId);
       setFeedback({ ok: res.ok, message: res.message });
     });
   }
@@ -204,12 +216,25 @@ export function CalendarView({ jobs }: { jobs: CalendarJobItem[] }) {
                         {job.product_title}
                       </p>
                       <p className="mt-0.5 text-xs text-slate-500">
-                        {job.channel_name} · {formatDateTimeBR(job.scheduled_for)}
+                        {job.channel_name} · {formatSaoPauloDateTime(job.scheduled_for)} (America/Sao_Paulo)
                       </p>
                     </div>
-                    <Badge tone={job.status === "published" ? "success" : "info"}>
-                      {job.status}
-                    </Badge>
+                    <div className="flex items-center gap-2">
+                      <Badge tone={job.status === "published" ? "success" : "info"}>
+                        {job.status}
+                      </Badge>
+                      {job.status === "scheduled" ? (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          disabled={isPending}
+                          onClick={() => handleCancel(job.id)}
+                        >
+                          Cancelar
+                        </Button>
+                      ) : null}
+                    </div>
                   </li>
                 ))}
               </ul>

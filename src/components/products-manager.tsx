@@ -275,6 +275,12 @@ export function ProductsManager({
                         <ExternalLink className="h-3.5 w-3.5" />
                         Abrir
                       </a>
+                      <Link
+                        href={`/estudio?product=${product.id}`}
+                        className="inline-flex h-8 items-center justify-center rounded-lg bg-brand-secondary px-3 text-xs font-medium text-brand-secondary-foreground hover:opacity-90"
+                      >
+                        Estúdio / IA
+                      </Link>
                     </div>
 
                     <div className="flex items-center justify-between gap-2">

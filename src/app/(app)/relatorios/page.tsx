@@ -1,26 +1,54 @@
 import type { Metadata } from "next";
-import { BarChart3, MousePointerClick, Package, Send, Store } from "lucide-react";
+import { PageHeader } from "@/components/ui/primitives";
 import {
-  Badge,
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-  EmptyState,
-  PageHeader,
-} from "@/components/ui/primitives";
+  IntelligenceCenter,
+  type AnalyticsProductRow,
+} from "@/components/intelligence-center";
 import { requireAuthenticatedWorkspace } from "@/lib/supabase/workspace";
-import type { Marketplace, PublicationJobStatus } from "@/types/database";
+import type { AiUsageLog, Marketplace } from "@/types/database";
+import type {
+  AffiliateCommissionRow,
+  AffiliateSaleRow,
+  AiInsightRow,
+  AiRecommendationRow,
+  AnalyticsEventRow,
+  ChannelInsightRow,
+  ReportImportRow,
+} from "@/types/analytics";
 
 export const metadata: Metadata = {
-  title: "Relatórios",
+  title: "Centro de Inteligência e Relatórios",
 };
+
+interface ProductQuery {
+  id: string;
+  title: string;
+  category: string | null;
+  marketplace_id: string;
+  promo_price: number | null;
+  original_price: number | null;
+  status: string;
+  last_synced_at: string;
+  affiliate_links: Array<{ clicks_count: number }> | null;
+  publication_jobs: Array<{ published_at: string | null; status: string }> | null;
+}
 
 export default async function ReportsPage() {
   const { supabase, userId } = await requireAuthenticatedWorkspace();
 
-  const [marketplacesRes, productsRes, linksRes, jobsRes] = await Promise.all([
+  const [
+    marketplacesRes,
+    productsRes,
+    pubsRes,
+    salesRes,
+    commsRes,
+    eventsRes,
+    channelRes,
+    importsRes,
+    insightsRes,
+    recsRes,
+    aiLogsRes,
+  ] = await Promise.all([
     supabase
       .from("marketplaces")
       .select("*")
@@ -28,162 +56,115 @@ export default async function ReportsPage() {
       .order("name", { ascending: true }),
     supabase
       .from("products")
-      .select("id, marketplace_id, status")
-      .eq("user_id", userId),
-    supabase
-      .from("affiliate_links")
-      .select("id, marketplace_id, clicks_count")
-      .eq("user_id", userId),
+      .select(
+        "id, title, category, marketplace_id, promo_price, original_price, status, last_synced_at, affiliate_links(clicks_count), publication_jobs(published_at, status)"
+      )
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false }),
     supabase
       .from("publication_jobs")
-      .select("id, status, social_channel_id")
-      .eq("user_id", userId),
+      .select("published_at")
+      .eq("user_id", userId)
+      .eq("status", "published")
+      .not("published_at", "is", null),
+    supabase
+      .from("affiliate_sales")
+      .select("*")
+      .eq("user_id", userId)
+      .order("sale_date", { ascending: false })
+      .limit(500),
+    supabase
+      .from("affiliate_commissions")
+      .select("*")
+      .eq("user_id", userId)
+      .order("sale_date", { ascending: false })
+      .limit(500),
+    supabase
+      .from("analytics_events")
+      .select("*")
+      .eq("user_id", userId)
+      .order("occurred_at", { ascending: false })
+      .limit(500),
+    supabase
+      .from("channel_insights")
+      .select("*")
+      .eq("user_id", userId)
+      .order("metric_date", { ascending: false })
+      .limit(200),
+    supabase
+      .from("report_imports")
+      .select("*")
+      .eq("user_id", userId)
+      .order("imported_at", { ascending: false })
+      .limit(30),
+    supabase
+      .from("ai_insights")
+      .select("*")
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false })
+      .limit(10),
+    supabase
+      .from("ai_recommendations")
+      .select("*")
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false })
+      .limit(20),
+    supabase
+      .from("ai_usage_logs")
+      .select("*")
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false })
+      .limit(50),
   ]);
 
-  const marketplaces = (marketplacesRes.data ?? []) as Marketplace[];
-  const products = (productsRes.data ?? []) as Array<{
-    id: string;
-    marketplace_id: string;
-    status: string;
-  }>;
-  const links = (linksRes.data ?? []) as Array<{
-    id: string;
-    marketplace_id: string;
-    clicks_count: number;
-  }>;
-  const jobs = (jobsRes.data ?? []) as Array<{
-    id: string;
-    status: PublicationJobStatus;
-    social_channel_id: string;
-  }>;
+  const rawProducts = (productsRes.data ?? []) as unknown as ProductQuery[];
+  const products: AnalyticsProductRow[] = rawProducts.map((p) => {
+    const clicks = (p.affiliate_links ?? []).reduce(
+      (s, l) => s + Number(l.clicks_count ?? 0),
+      0
+    );
+    const publishedDates = (p.publication_jobs ?? [])
+      .filter((j) => j.status === "published" && j.published_at)
+      .map((j) => j.published_at!)
+      .sort()
+      .reverse();
 
-  const totalClicks = links.reduce((sum, l) => sum + Number(l.clicks_count ?? 0), 0);
-  const totalPublished = jobs.filter((j) => j.status === "published").length;
-  const totalPending = jobs.filter((j) =>
-    ["draft", "pending_approval", "approved", "scheduled"].includes(j.status)
-  ).length;
-  const totalFailed = jobs.filter((j) => j.status === "failed").length;
-
-  const hasAnyData = products.length > 0 || links.length > 0 || jobs.length > 0;
+    return {
+      id: p.id,
+      title: p.title,
+      category: p.category,
+      marketplace_id: p.marketplace_id,
+      promo_price: p.promo_price,
+      original_price: p.original_price,
+      status: p.status,
+      last_synced_at: p.last_synced_at,
+      clicks_count: clicks,
+      last_published_at: publishedDates[0] ?? null,
+    };
+  });
 
   return (
-    <div className="space-y-6">
+    <div>
       <PageHeader
-        title="Relatórios"
-        description="Consolidação real por marketplace, links de afiliado e fila de publicações. Sem métricas fictícias."
+        title="Centro de Inteligência e Resultados"
+        description="Dashboard executivo, comparação entre marketplaces, finanças de comissões, importação CSV/XLSX, exportação e Consultor IA."
       />
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card>
-          <CardContent className="flex items-start justify-between p-5">
-            <div>
-              <p className="text-xs font-medium text-slate-500">Total de produtos</p>
-              <p className="mt-2 text-2xl font-bold text-slate-900">
-                {products.length.toLocaleString("pt-BR")}
-              </p>
-            </div>
-            <Package className="h-5 w-5 text-slate-400" />
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="flex items-start justify-between p-5">
-            <div>
-              <p className="text-xs font-medium text-slate-500">Cliques registrados</p>
-              <p className="mt-2 text-2xl font-bold text-slate-900">
-                {totalClicks.toLocaleString("pt-BR")}
-              </p>
-            </div>
-            <MousePointerClick className="h-5 w-5 text-slate-400" />
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="flex items-start justify-between p-5">
-            <div>
-              <p className="text-xs font-medium text-slate-500">Publicações realizadas</p>
-              <p className="mt-2 text-2xl font-bold text-slate-900">
-                {totalPublished.toLocaleString("pt-BR")}
-              </p>
-            </div>
-            <Send className="h-5 w-5 text-slate-400" />
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="flex items-start justify-between p-5">
-            <div>
-              <p className="text-xs font-medium text-slate-500">Pendentes / Erros</p>
-              <p className="mt-2 text-2xl font-bold text-slate-900">
-                {totalPending.toLocaleString("pt-BR")}{" "}
-                <span className="text-sm font-normal text-red-600">
-                  / {totalFailed.toLocaleString("pt-BR")}
-                </span>
-              </p>
-            </div>
-            <BarChart3 className="h-5 w-5 text-slate-400" />
-          </CardContent>
-        </Card>
-      </div>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Resumo por marketplace</CardTitle>
-          <CardDescription>
-            Distribuição real de achadinhos, links e cliques em Mercado Livre, Shopee e Amazon
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {!hasAnyData ? (
-            <EmptyState
-              icon={<BarChart3 className="h-6 w-6" />}
-              title="Ainda não há dados para consolidar"
-              description="Assim que você cadastrar achadinhos, links de afiliado e publicações, os relatórios serão calculados automaticamente a partir do banco de dados."
-            />
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead>
-                  <tr className="border-b border-slate-100 text-xs font-semibold uppercase text-slate-500">
-                    <th className="py-3 pr-4">Marketplace</th>
-                    <th className="py-3 pr-4">Status</th>
-                    <th className="py-3 pr-4">Produtos</th>
-                    <th className="py-3 pr-4">Links</th>
-                    <th className="py-3">Cliques</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {marketplaces.map((mkt) => {
-                    const mktProducts = products.filter((p) => p.marketplace_id === mkt.id).length;
-                    const mktLinks = links.filter((l) => l.marketplace_id === mkt.id);
-                    const mktClicks = mktLinks.reduce(
-                      (sum, l) => sum + Number(l.clicks_count ?? 0),
-                      0
-                    );
-                    return (
-                      <tr key={mkt.id}>
-                        <td className="py-3 pr-4 font-medium text-slate-900">
-                          <span className="inline-flex items-center gap-2">
-                            <Store className="h-4 w-4 text-slate-400" />
-                            {mkt.name}
-                          </span>
-                        </td>
-                        <td className="py-3 pr-4">
-                          <Badge tone={mkt.is_active ? "success" : "neutral"}>
-                            {mkt.is_active ? "Ativo" : "Inativo"}
-                          </Badge>
-                        </td>
-                        <td className="py-3 pr-4 text-slate-700">{mktProducts}</td>
-                        <td className="py-3 pr-4 text-slate-700">{mktLinks.length}</td>
-                        <td className="py-3 font-semibold text-slate-900">
-                          {mktClicks.toLocaleString("pt-BR")}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </CardContent>
-      </Card>
+      <IntelligenceCenter
+        marketplaces={(marketplacesRes.data ?? []) as Marketplace[]}
+        products={products}
+        publicationsCountByDate={
+          (pubsRes.data ?? []) as Array<{ published_at: string }>
+        }
+        sales={(salesRes.data ?? []) as AffiliateSaleRow[]}
+        commissions={(commsRes.data ?? []) as AffiliateCommissionRow[]}
+        events={(eventsRes.data ?? []) as AnalyticsEventRow[]}
+        channelInsights={(channelRes.data ?? []) as ChannelInsightRow[]}
+        imports={(importsRes.data ?? []) as ReportImportRow[]}
+        aiInsights={(insightsRes.data ?? []) as AiInsightRow[]}
+        recommendations={(recsRes.data ?? []) as AiRecommendationRow[]}
+        aiUsageLogs={(aiLogsRes.data ?? []) as AiUsageLog[]}
+      />
     </div>
   );
 }

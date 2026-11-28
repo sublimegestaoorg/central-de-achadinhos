@@ -1,0 +1,16 @@
+{
+  "crons": [
+    {
+      "path": "/api/scheduler/process",
+      "schedule": "*/5 * * * *"
+    },
+    {
+      "path": "/api/radar/run",
+      "schedule": "0 */4 * * *"
+    },
+    {
+      "path": "/api/agents/routines/run",
+      "schedule": "0 * * * *"
+    }
+  ]
+}

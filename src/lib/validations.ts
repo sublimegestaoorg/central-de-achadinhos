@@ -45,6 +45,9 @@ export const productFormSchema = z
     affiliate_url: z.string().trim().url("Informe uma URL de afiliado válida."),
     original_price: optionalNumber,
     promo_price: optionalNumber,
+    price_confirmed: z.boolean().optional().default(false),
+    image_permission_confirmed: z.boolean().optional().default(false),
+    data_source: z.enum(["manual", "official_api", "hybrid"]).optional().default("manual"),
     coupon_code: z.string().trim().max(60).optional().default(""),
     status: z.enum(["draft", "active", "paused", "archived"]).default("active"),
     notes: z.string().trim().max(1000).optional().default(""),
@@ -164,4 +167,84 @@ export const brandSettingsSchema = z.object({
     "merriweather",
   ]),
   publication_templates: z.array(publicationTemplateSchema).max(20),
+});
+
+export const linkInspectSchema = z.object({
+  url: z.string().trim().url("Cole uma URL válida começando com https://."),
+});
+
+export const aiContentFieldKeySchema = z.enum([
+  "commercial_title",
+  "short_description",
+  "instagram_persuasive_text",
+  "instagram_caption",
+  "instagram_stories_text",
+  "whatsapp_status_text",
+  "whatsapp_group_message",
+  "hashtags",
+  "call_to_action",
+]);
+
+export const aiGenerateRequestSchema = z.object({
+  mode: z.enum(["all", "field"]),
+  field: aiContentFieldKeySchema.optional(),
+  product_id: z.string().uuid().nullable().optional(),
+  product_content_id: z.string().uuid().nullable().optional(),
+  current_text: z.string().max(4000).optional(),
+  custom_instruction: z.string().max(400).optional(),
+  product: z.object({
+    title: z.string().trim().min(3, "Informe o nome do produto antes de gerar com IA."),
+    description: z.string().nullable().optional(),
+    category: z.string().nullable().optional(),
+    marketplaceName: z.string().trim().min(2),
+    marketplaceSlug: z.string().trim().min(2),
+    currentPrice: z.number().nonnegative().nullable().optional(),
+    previousPrice: z.number().nonnegative().nullable().optional(),
+    discountPercent: z.number().min(0).max(100).nullable().optional(),
+    priceConfirmed: z.boolean().optional().default(false),
+    couponCode: z.string().nullable().optional(),
+    affiliateUrl: z.string().trim().url("Link de afiliado válido é obrigatório."),
+  }),
+});
+
+export const productContentSaveSchema = z.object({
+  product_id: z.string().uuid("Produto inválido."),
+  affiliate_link_id: z.string().uuid().nullable().optional(),
+  content_id: z.string().uuid().nullable().optional(),
+  status: z
+    .enum(["draft", "pending_approval", "approved", "rejected", "saved_for_future"])
+    .default("draft"),
+  generation_source: z.enum(["manual", "gemini", "hybrid"]).default("manual"),
+  ai_model: z.string().max(80).nullable().optional(),
+  commercial_title: z.string().trim().max(240).default(""),
+  short_description: z.string().trim().max(1000).default(""),
+  instagram_persuasive_text: z.string().trim().max(2200).default(""),
+  instagram_caption: z.string().trim().max(2200).default(""),
+  instagram_stories_text: z.string().trim().max(1000).default(""),
+  whatsapp_status_text: z.string().trim().max(1000).default(""),
+  whatsapp_group_message: z.string().trim().max(2200).default(""),
+  hashtags: z.string().trim().max(500).default(""),
+  call_to_action: z.string().trim().max(400).default(""),
+  social_channel_id: z.string().uuid().nullable().optional(),
+  send_to_approval: z.boolean().optional().default(false),
+});
+
+export const creativeAssetSaveSchema = z.object({
+  product_id: z.string().uuid("Produto inválido."),
+  product_content_id: z.string().uuid().nullable().optional(),
+  format: z.enum(["feed", "stories", "status"]),
+  headline: z.string().trim().min(2, "Informe o título principal da arte.").max(140),
+  subheadline: z.string().trim().max(220).optional().default(""),
+  show_price: z.boolean().default(false),
+  show_discount: z.boolean().default(false),
+  show_coupon: z.boolean().default(false),
+  use_product_image: z.boolean().default(false),
+  disclosure_badge: z.string().trim().min(3).max(80).default("Publi · Link de afiliado"),
+  design_config: z.record(z.unknown()).default({}),
+  exported_image_path: z.string().max(500).nullable().optional(),
+  status: z
+    .enum(["draft", "pending_approval", "saved_for_future"])
+    .default("draft"),
+  social_channel_id: z.string().uuid().nullable().optional(),
+  caption: z.string().trim().max(2200).optional().default(""),
 });

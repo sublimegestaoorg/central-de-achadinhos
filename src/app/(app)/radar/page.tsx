@@ -1,21 +1,21 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { Radar, ShieldCheck, Store, PlusCircle } from "lucide-react";
-import {
-  Alert,
-  Badge,
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-  EmptyState,
-  PageHeader,
-} from "@/components/ui/primitives";
-import { getServerEnvStatus } from "@/lib/env.server";
-import { getMarketplaceAdapter } from "@/lib/marketplaces/adapters";
+import { PageHeader } from "@/components/ui/primitives";
+import { RadarDashboard } from "@/components/radar-dashboard";
 import { requireAuthenticatedWorkspace } from "@/lib/supabase/workspace";
 import type { Marketplace } from "@/types/database";
+import {
+  DEFAULT_RADAR_SETTINGS,
+  type CouponItem,
+  type MarketplaceSource,
+  type MonitoredKeyword,
+  type OfferDiscovery,
+  type OfferScoreRecord,
+  type PriceHistoryPoint,
+  type ProductMonitoringItem,
+  type RadarAlertItem,
+  type RadarExecutionLog,
+  type RadarSettings,
+} from "@/types/radar";
 
 export const metadata: Metadata = {
   title: "Radar de ofertas",
@@ -23,140 +23,135 @@ export const metadata: Metadata = {
 
 export default async function RadarPage() {
   const { supabase, userId } = await requireAuthenticatedWorkspace();
-  const envStatus = getServerEnvStatus();
 
-  const [marketplacesRes, productsRes, rulesRes] = await Promise.all([
+  // Garante inicialização idempotente das 3 fontes oficiais (sem dados fictícios)
+  await supabase.rpc("ensure_radar_sources").then(() => undefined, () => undefined);
+
+  const now = new Date();
+  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
+  const dayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString();
+
+  const [
+    profileRes,
+    marketplacesRes,
+    sourcesRes,
+    keywordsRes,
+    offersRes,
+    scoresRes,
+    couponsRes,
+    historyRes,
+    monitoringRes,
+    alertsRes,
+    logsRes,
+    aiLogsRes,
+  ] = await Promise.all([
+    supabase.from("profiles").select("radar_settings").eq("id", userId).maybeSingle(),
     supabase
       .from("marketplaces")
       .select("*")
       .eq("user_id", userId)
       .order("name", { ascending: true }),
     supabase
-      .from("products")
-      .select("id, marketplace_id, status")
-      .eq("user_id", userId),
-    supabase
-      .from("compliance_rules")
-      .select("id, marketplace_id, is_active")
+      .from("marketplace_sources")
+      .select("*")
       .eq("user_id", userId)
-      .eq("is_active", true),
+      .order("display_name", { ascending: true }),
+    supabase
+      .from("monitored_keywords")
+      .select("*")
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false }),
+    supabase
+      .from("offer_discoveries")
+      .select("*")
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false })
+      .limit(100),
+    supabase.from("offer_scores").select("*").eq("user_id", userId),
+    supabase.from("coupons").select("*").eq("user_id", userId).eq("is_active", true),
+    supabase
+      .from("price_history")
+      .select("*")
+      .eq("user_id", userId)
+      .order("recorded_at", { ascending: true })
+      .limit(400),
+    supabase
+      .from("product_monitoring")
+      .select("*")
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false }),
+    supabase
+      .from("radar_alerts")
+      .select("*")
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false })
+      .limit(50),
+    supabase
+      .from("radar_execution_logs")
+      .select("*")
+      .eq("user_id", userId)
+      .order("started_at", { ascending: false })
+      .limit(20),
+    supabase
+      .from("ai_usage_logs")
+      .select("estimated_cost_usd, created_at")
+      .eq("user_id", userId)
+      .eq("status", "success")
+      .gte("created_at", monthStart),
   ]);
 
-  const marketplaces = (marketplacesRes.data ?? []) as Marketplace[];
-  const products = (productsRes.data ?? []) as Array<{
-    id: string;
-    marketplace_id: string;
-    status: string;
+  const rawSettings = (profileRes.data?.radar_settings as Partial<RadarSettings> | null) ?? null;
+  const settings: RadarSettings = {
+    scoring_weights: {
+      ...DEFAULT_RADAR_SETTINGS.scoring_weights,
+      ...(rawSettings?.scoring_weights ?? {}),
+    },
+    classification_thresholds: {
+      ...DEFAULT_RADAR_SETTINGS.classification_thresholds,
+      ...(rawSettings?.classification_thresholds ?? {}),
+    },
+    alerts: {
+      ...DEFAULT_RADAR_SETTINGS.alerts,
+      ...(rawSettings?.alerts ?? {}),
+    },
+    ai_budget: {
+      ...DEFAULT_RADAR_SETTINGS.ai_budget,
+      ...(rawSettings?.ai_budget ?? {}),
+    },
+  };
+
+  const aiRows = (aiLogsRes.data ?? []) as Array<{
+    estimated_cost_usd: number | null;
+    created_at: string;
   }>;
-  const rules = (rulesRes.data ?? []) as Array<{
-    id: string;
-    marketplace_id: string;
-    is_active: boolean;
-  }>;
+  const aiMonthSpentUsd = aiRows.reduce(
+    (sum, r) => sum + Number(r.estimated_cost_usd ?? 0),
+    0
+  );
+  const aiTodayCalls = aiRows.filter((r) => r.created_at >= dayStart).length;
 
   return (
-    <div className="space-y-6">
+    <div>
       <PageHeader
-        title="Radar de ofertas"
-        description="Monitoramento estruturado dos três marketplaces autorizados (Mercado Livre, Shopee e Amazon) sem scraping indiscriminado."
-        actions={
-          <Link
-            href="/produtos/novo"
-            className="inline-flex h-10 items-center gap-2 rounded-lg bg-brand-primary px-4 text-sm font-medium text-brand-primary-foreground shadow-sm transition hover:opacity-90"
-          >
-            <PlusCircle className="h-4 w-4" />
-            Cadastrar achadinho manual
-          </Link>
-        }
+        title="Radar inteligente de ofertas"
+        description="Descubra, compare histórico de preços, pontue de 0 a 100, analise com IA e converta ofertas verificadas em achadinhos."
       />
 
-      <Alert tone="info" title="Estrutura da Fase 1 — Integrações oficiais na Fase 2">
-        O Radar de ofertas está preparado para consultar fontes autorizadas e APIs oficiais de
-        Mercado Livre, Shopee e Amazon nas próximas fases. Nenhuma oferta fictícia é exibida e
-        nenhum scraping não autorizado é executado.
-      </Alert>
-
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-        {marketplaces.map((mkt) => {
-          const adapter = getMarketplaceAdapter(mkt.adapter_key);
-          const countProducts = products.filter((p) => p.marketplace_id === mkt.id).length;
-          const countRules = rules.filter((r) => r.marketplace_id === mkt.id).length;
-          const credsDetected =
-            envStatus.configuredIntegrations[
-              mkt.adapter_key as keyof typeof envStatus.configuredIntegrations
-            ] ?? false;
-
-          return (
-            <Card key={mkt.id}>
-              <CardHeader>
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <Store className="h-4 w-4 text-slate-600" />
-                    <CardTitle>{mkt.name}</CardTitle>
-                  </div>
-                  <Badge tone={mkt.is_active ? "success" : "neutral"}>
-                    {mkt.is_active ? "Ativo" : "Inativo"}
-                  </Badge>
-                </div>
-                <CardDescription>
-                  {adapter?.officialProgramName ?? mkt.code}
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-3 text-xs text-slate-600">
-                <div className="flex items-center justify-between">
-                  <span>Status da fonte oficial</span>
-                  <Badge tone={credsDetected ? "info" : "warning"}>
-                    {credsDetected ? "Credenciais no backend" : "Não conectada"}
-                  </Badge>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span>Achadinhos cadastrados</span>
-                  <span className="font-semibold text-slate-900">{countProducts}</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span>Regras de conformidade ativas</span>
-                  <span className="inline-flex items-center gap-1 font-semibold text-slate-900">
-                    <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
-                    {countRules}
-                  </span>
-                </div>
-                <div className="border-t border-slate-100 pt-3">
-                  <Link
-                    href="/marketplaces"
-                    className="font-medium text-slate-800 underline-offset-2 hover:underline"
-                  >
-                    Ver adaptador e regras →
-                  </Link>
-                </div>
-              </CardContent>
-            </Card>
-          );
-        })}
-      </div>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Oportunidades capturadas pelo radar</CardTitle>
-          <CardDescription>
-            Resultados oficiais de busca e monitoramento de preço com aprovação humana obrigatória
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <EmptyState
-            icon={<Radar className="h-6 w-6" />}
-            title="Nenhuma fonte automática conectada nesta fase"
-            description="Conecte as credenciais oficiais das APIs dos marketplaces na Fase 2 para receber oportunidades automaticamente no radar. Enquanto isso, cadastre achadinhos manualmente para alimentar seu catálogo e sua fila de aprovação."
-            action={
-              <Link
-                href="/marketplaces"
-                className="inline-flex h-9 items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 text-xs font-medium text-slate-800 hover:bg-slate-50"
-              >
-                Revisar configuração dos marketplaces
-              </Link>
-            }
-          />
-        </CardContent>
-      </Card>
+      <RadarDashboard
+        marketplaces={(marketplacesRes.data ?? []) as Marketplace[]}
+        sources={(sourcesRes.data ?? []) as MarketplaceSource[]}
+        keywords={(keywordsRes.data ?? []) as MonitoredKeyword[]}
+        offers={(offersRes.data ?? []) as OfferDiscovery[]}
+        scores={(scoresRes.data ?? []) as OfferScoreRecord[]}
+        coupons={(couponsRes.data ?? []) as CouponItem[]}
+        priceHistory={(historyRes.data ?? []) as PriceHistoryPoint[]}
+        monitoring={(monitoringRes.data ?? []) as ProductMonitoringItem[]}
+        alerts={(alertsRes.data ?? []) as RadarAlertItem[]}
+        executionLogs={(logsRes.data ?? []) as RadarExecutionLog[]}
+        settings={settings}
+        aiMonthSpentUsd={aiMonthSpentUsd}
+        aiTodayCalls={aiTodayCalls}
+      />
     </div>
   );
 }

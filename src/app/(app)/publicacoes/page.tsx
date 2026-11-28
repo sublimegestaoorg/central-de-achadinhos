@@ -1,88 +1,103 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { FileClock, PlusCircle, Send } from "lucide-react";
+import { PlusCircle } from "lucide-react";
+import { PageHeader } from "@/components/ui/primitives";
 import {
-  Alert,
-  Badge,
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-  EmptyState,
-  PageHeader,
-} from "@/components/ui/primitives";
+  PublicationsHub,
+  type PublicationHubJob,
+  type PublicationHubLog,
+} from "@/components/publications-hub";
 import { requireAuthenticatedWorkspace } from "@/lib/supabase/workspace";
-import { formatDateTimeBR } from "@/lib/utils";
-import type { PublicationJobStatus } from "@/types/database";
+import type { PublicationJobStatus, SocialPlatform } from "@/types/database";
 
 export const metadata: Metadata = {
-  title: "Publicações",
+  title: "Central de publicações",
 };
 
-interface PublicationRow {
+interface JobRow {
   id: string;
   status: PublicationJobStatus;
   caption: string;
+  media_type: string;
   scheduled_for: string | null;
   published_at: string | null;
+  approved_by: string | null;
+  approved_at: string | null;
+  external_post_id: string | null;
   error_message: string | null;
   created_at: string;
-  products: { title: string } | null;
-  social_channels: { name: string; platform: string } | null;
+  product_id: string;
+  social_channel_id: string;
+  products: {
+    title: string;
+    marketplace_id: string;
+    marketplaces: { name: string } | null;
+  } | null;
+  social_channels: { name: string; platform: SocialPlatform } | null;
+  scheduled_publications: Array<{ attempt_count: number; max_attempts: number }> | null;
 }
-
-interface LogRow {
-  id: string;
-  level: string;
-  event_type: string;
-  message: string;
-  created_at: string;
-}
-
-const STATUS_BADGE: Record<
-  PublicationJobStatus,
-  { label: string; tone: "neutral" | "success" | "warning" | "danger" | "info" }
-> = {
-  draft: { label: "Rascunho", tone: "neutral" },
-  pending_approval: { label: "Aguardando aprovação", tone: "warning" },
-  approved: { label: "Aprovada", tone: "info" },
-  scheduled: { label: "Agendada", tone: "info" },
-  publishing: { label: "Publicando", tone: "info" },
-  published: { label: "Publicada", tone: "success" },
-  failed: { label: "Com erro", tone: "danger" },
-  rejected: { label: "Rejeitada", tone: "danger" },
-  cancelled: { label: "Cancelada", tone: "neutral" },
-};
 
 export default async function PublicationsPage() {
   const { supabase, userId } = await requireAuthenticatedWorkspace();
 
-  const [jobsRes, logsRes] = await Promise.all([
+  const [jobsRes, logsRes, marketplacesRes, channelsRes] = await Promise.all([
     supabase
       .from("publication_jobs")
       .select(
-        "id, status, caption, scheduled_for, published_at, error_message, created_at, products(title), social_channels(name, platform)"
+        "id, status, caption, media_type, scheduled_for, published_at, approved_by, approved_at, external_post_id, error_message, created_at, product_id, social_channel_id, products(title, marketplace_id, marketplaces(name)), social_channels(name, platform), scheduled_publications(attempt_count, max_attempts)"
       )
       .eq("user_id", userId)
       .order("created_at", { ascending: false })
-      .limit(50),
+      .limit(100),
     supabase
       .from("publication_logs")
       .select("id, level, event_type, message, created_at")
       .eq("user_id", userId)
       .order("created_at", { ascending: false })
-      .limit(20),
+      .limit(30),
+    supabase
+      .from("marketplaces")
+      .select("id, name")
+      .eq("user_id", userId)
+      .order("name", { ascending: true }),
+    supabase
+      .from("social_channels")
+      .select("id, name")
+      .eq("user_id", userId)
+      .order("name", { ascending: true }),
   ]);
 
-  const jobs = (jobsRes.data ?? []) as unknown as PublicationRow[];
-  const logs = (logsRes.data ?? []) as unknown as LogRow[];
+  const jobs: PublicationHubJob[] = ((jobsRes.data ?? []) as unknown as JobRow[]).map((row) => {
+    const latestSchedule = row.scheduled_publications?.[0];
+    return {
+      id: row.id,
+      status: row.status,
+      caption: row.caption,
+      media_type: row.media_type ?? "image",
+      scheduled_for: row.scheduled_for,
+      published_at: row.published_at,
+      approved_by: row.approved_by,
+      approved_at: row.approved_at,
+      external_post_id: row.external_post_id,
+      error_message: row.error_message,
+      created_at: row.created_at,
+      product_id: row.product_id,
+      product_title: row.products?.title ?? "Produto",
+      marketplace_id: row.products?.marketplace_id ?? "",
+      marketplace_name: row.products?.marketplaces?.name ?? "Marketplace",
+      channel_id: row.social_channel_id,
+      channel_name: row.social_channels?.name ?? "Canal",
+      channel_platform: row.social_channels?.platform ?? "instagram",
+      attempt_count: latestSchedule?.attempt_count ?? 0,
+      max_attempts: latestSchedule?.max_attempts ?? 3,
+    };
+  });
 
   return (
-    <div className="space-y-6">
+    <div>
       <PageHeader
-        title="Publicações"
-        description="Histórico completo de jobs de publicação e logs reais de auditoria por canal."
+        title="Central de publicações"
+        description="Gerencie fila persistente, publicações aprovadas, agendamentos (America/Sao_Paulo), histórico e reprocessamento."
         actions={
           <Link
             href="/estudio"
@@ -94,122 +109,12 @@ export default async function PublicationsPage() {
         }
       />
 
-      <Alert tone="info" title="Sem publicação automática na Fase 1">
-        A publicação automática via Meta Graph API (Instagram) e WhatsApp Cloud API será ativada
-        somente após a validação da Fase 1. Todos os registros abaixo refletem exclusivamente o
-        histórico real no PostgreSQL.
-      </Alert>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Fila e histórico de publicações ({jobs.length})</CardTitle>
-          <CardDescription>
-            Status real de rascunhos, aprovações, agendamentos, envios e falhas
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {jobs.length === 0 ? (
-            <EmptyState
-              icon={<Send className="h-6 w-6" />}
-              title="Nenhuma publicação registrada"
-              description="Crie uma publicação no Estúdio de criação ou ao cadastrar um novo achadinho."
-              action={
-                <Link
-                  href="/aprovacao"
-                  className="inline-flex h-9 items-center rounded-lg border border-slate-300 bg-white px-4 text-xs font-medium text-slate-800 hover:bg-slate-50"
-                >
-                  Ir para Aprovações
-                </Link>
-              }
-            />
-          ) : (
-            <div className="space-y-3">
-              {jobs.map((job) => {
-                const badge = STATUS_BADGE[job.status];
-                return (
-                  <div
-                    key={job.id}
-                    className="rounded-xl border border-slate-200/80 bg-white p-4"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <p className="text-sm font-semibold text-slate-900">
-                          {job.products?.title ?? "Produto"}
-                        </p>
-                        <Badge tone="brand">{job.social_channels?.name ?? "Canal"}</Badge>
-                        <Badge tone={badge.tone}>{badge.label}</Badge>
-                      </div>
-                      <span className="text-xs text-slate-400">
-                        Criada em {formatDateTimeBR(job.created_at)}
-                      </span>
-                    </div>
-                    <p className="mt-2 line-clamp-3 whitespace-pre-wrap text-xs text-slate-600">
-                      {job.caption}
-                    </p>
-                    <div className="mt-2 flex flex-wrap gap-4 text-[11px] text-slate-500">
-                      {job.scheduled_for ? (
-                        <span>Agendada: {formatDateTimeBR(job.scheduled_for)}</span>
-                      ) : null}
-                      {job.published_at ? (
-                        <span>Publicada: {formatDateTimeBR(job.published_at)}</span>
-                      ) : null}
-                    </div>
-                    {job.error_message ? (
-                      <Alert tone="danger" className="mt-3">
-                        {job.error_message}
-                      </Alert>
-                    ) : null}
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Logs de execução e auditoria</CardTitle>
-          <CardDescription>Registros imutáveis gravados na tabela publication_logs</CardDescription>
-        </CardHeader>
-        <CardContent>
-          {logs.length === 0 ? (
-            <EmptyState
-              compact
-              icon={<FileClock className="h-5 w-5" />}
-              title="Sem logs registrados"
-              description="Eventos de criação, aprovação, agendamento e erros aparecem automaticamente aqui."
-            />
-          ) : (
-            <ul className="divide-y divide-slate-100">
-              {logs.map((log) => (
-                <li
-                  key={log.id}
-                  className="flex items-start justify-between gap-3 py-3 first:pt-0 last:pb-0"
-                >
-                  <div className="min-w-0">
-                    <p className="text-sm text-slate-800">{log.message}</p>
-                    <p className="mt-0.5 font-mono text-[11px] text-slate-400">
-                      {log.event_type} · {formatDateTimeBR(log.created_at)}
-                    </p>
-                  </div>
-                  <Badge
-                    tone={
-                      log.level === "error"
-                        ? "danger"
-                        : log.level === "warning"
-                          ? "warning"
-                          : "neutral"
-                    }
-                  >
-                    {log.level}
-                  </Badge>
-                </li>
-              ))}
-            </ul>
-          )}
-        </CardContent>
-      </Card>
+      <PublicationsHub
+        jobs={jobs}
+        logs={(logsRes.data ?? []) as PublicationHubLog[]}
+        marketplaces={(marketplacesRes.data ?? []) as Array<{ id: string; name: string }>}
+        channels={(channelsRes.data ?? []) as Array<{ id: string; name: string }>}
+      />
     </div>
   );
 }

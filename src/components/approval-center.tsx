@@ -1,7 +1,17 @@
 "use client";
 
 import { useMemo, useState, useTransition, type FormEvent } from "react";
-import { Check, CheckSquare, Plus, RotateCcw, X } from "lucide-react";
+import {
+  Bookmark,
+  Check,
+  CheckSquare,
+  Edit3,
+  Plus,
+  RefreshCw,
+  RotateCcw,
+  Save,
+  X,
+} from "lucide-react";
 import {
   Alert,
   Badge,
@@ -20,19 +30,38 @@ import {
 import {
   createPublicationJobAction,
   reviewPublicationJobAction,
+  updatePublicationJobCaptionAction,
 } from "@/app/(app)/actions";
 import { formatDateTimeBR } from "@/lib/utils";
-import type { PublicationJobStatus, SocialChannel } from "@/types/database";
+import type {
+  AiContentFieldKey,
+  PublicationJobStatus,
+  SocialChannel,
+  SocialChannelType,
+} from "@/types/database";
 
 export interface ApprovalJobItem {
   id: string;
+  product_id: string;
   status: PublicationJobStatus;
   caption: string;
+  template_name: string | null;
   scheduled_for: string | null;
   rejection_reason: string | null;
   created_at: string;
   product_title: string;
+  product_description: string | null;
+  product_price_confirmed: boolean;
+  product_promo_price: number | null;
+  product_original_price: number | null;
+  product_discount_percent: number | null;
+  product_coupon_code: string | null;
+  marketplace_name: string;
+  marketplace_slug: string;
+  affiliate_url: string | null;
   channel_name: string;
+  channel_type: SocialChannelType | null;
+  signedCreativeUrl: string | null;
 }
 
 export interface ProductSelectItem {
@@ -41,13 +70,26 @@ export interface ProductSelectItem {
   affiliate_link_id: string | null;
 }
 
-const FILTER_TABS: Array<{ key: "pending_approval" | "approved" | "draft" | "rejected" | "all"; label: string }> = [
+const FILTER_TABS: Array<{
+  key: "pending_approval" | "approved" | "saved_for_future" | "draft" | "rejected" | "all";
+  label: string;
+}> = [
   { key: "pending_approval", label: "Aguardando aprovação" },
   { key: "approved", label: "Aprovadas" },
+  { key: "saved_for_future", label: "Salvas para futuro" },
   { key: "draft", label: "Rascunhos" },
   { key: "rejected", label: "Rejeitadas" },
   { key: "all", label: "Todas" },
 ];
+
+function channelTypeToAiField(channelType: SocialChannelType | null): AiContentFieldKey {
+  if (channelType === "instagram_business_stories") return "instagram_stories_text";
+  if (channelType === "whatsapp_business_status") return "whatsapp_status_text";
+  if (channelType === "whatsapp_business_group" || channelType === "whatsapp_official_api") {
+    return "whatsapp_group_message";
+  }
+  return "instagram_caption";
+}
 
 export function ApprovalCenter({
   jobs,
@@ -58,9 +100,9 @@ export function ApprovalCenter({
   products: ProductSelectItem[];
   channels: SocialChannel[];
 }) {
-  const [tab, setTab] = useState<"pending_approval" | "approved" | "draft" | "rejected" | "all">(
-    "pending_approval"
-  );
+  const [tab, setTab] = useState<
+    "pending_approval" | "approved" | "saved_for_future" | "draft" | "rejected" | "all"
+  >("pending_approval");
   const [showCreate, setShowCreate] = useState(false);
   const [productId, setProductId] = useState(products[0]?.id ?? "");
   const [channelId, setChannelId] = useState(channels[0]?.id ?? "");
@@ -68,6 +110,9 @@ export function ApprovalCenter({
   const [scheduledFor, setScheduledFor] = useState("");
   const [rejectingId, setRejectingId] = useState<string | null>(null);
   const [rejectionReason, setRejectionReason] = useState("");
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingText, setEditingText] = useState("");
+  const [regeneratingId, setRegeneratingId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ ok: boolean; message: string } | null>(null);
   const [isPending, startTransition] = useTransition();
 
@@ -102,7 +147,7 @@ export function ApprovalCenter({
 
   function handleDecision(
     jobId: string,
-    decision: "approved" | "rejected" | "draft",
+    decision: "approved" | "rejected" | "draft" | "saved_for_future",
     reason?: string
   ) {
     setFeedback(null);
@@ -120,8 +165,83 @@ export function ApprovalCenter({
     });
   }
 
+  function handleSaveEdit(jobId: string) {
+    setFeedback(null);
+    startTransition(async () => {
+      const res = await updatePublicationJobCaptionAction(jobId, editingText);
+      setFeedback({ ok: res.ok, message: res.message });
+      if (res.ok) {
+        setEditingId(null);
+        setEditingText("");
+      }
+    });
+  }
+
+  async function handleRegenerateJobCaption(job: ApprovalJobItem) {
+    if (!job.affiliate_url) {
+      setFeedback({
+        ok: false,
+        message: "Este item não possui link de afiliado associado para regeneração via IA.",
+      });
+      return;
+    }
+
+    setRegeneratingId(job.id);
+    setFeedback(null);
+    try {
+      const res = await fetch("/api/ai/generate-content", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mode: "field",
+          field: channelTypeToAiField(job.channel_type),
+          product_id: job.product_id,
+          current_text: job.caption,
+          product: {
+            title: job.product_title,
+            description: job.product_description,
+            marketplaceName: job.marketplace_name,
+            marketplaceSlug: job.marketplace_slug,
+            currentPrice: job.product_promo_price,
+            previousPrice: job.product_original_price,
+            discountPercent: job.product_discount_percent,
+            priceConfirmed: job.product_price_confirmed,
+            couponCode: job.product_coupon_code,
+            affiliateUrl: job.affiliate_url,
+          },
+        }),
+      });
+
+      const payload = (await res.json()) as { ok: boolean; value?: string; message?: string };
+      if (!payload.ok || !payload.value) {
+        setFeedback({
+          ok: false,
+          message: payload.message ?? "Não foi possível gerar nova sugestão com IA.",
+        });
+        return;
+      }
+
+      setEditingId(job.id);
+      setEditingText(payload.value);
+      setFeedback({
+        ok: true,
+        message: "Nova sugestão gerada pela IA! Revise o texto abaixo e clique em Salvar edição.",
+      });
+    } catch {
+      setFeedback({ ok: false, message: "Erro ao regenerar legenda com IA." });
+    } finally {
+      setRegeneratingId(null);
+    }
+  }
+
   return (
     <div className="space-y-6">
+      <Alert tone="info" title="Trava de aprovação humana obrigatória">
+        Nenhum conteúdo é publicado sem aprovação humana explícita. Qualquer edição feita após a
+        aprovação invalida automaticamente a aprovação anterior (via hash SHA-256 e trigger no
+        banco) e exige nova aprovação antes de publicar ou agendar.
+      </Alert>
+
       {feedback ? (
         <Alert tone={feedback.ok ? "success" : "danger"}>{feedback.message}</Alert>
       ) : null}
@@ -254,29 +374,80 @@ export function ApprovalCenter({
                         {job.product_title}
                       </h3>
                       <Badge tone="brand">{job.channel_name}</Badge>
+                      {job.template_name ? (
+                        <Badge tone="neutral">{job.template_name}</Badge>
+                      ) : null}
                       <Badge
                         tone={
                           job.status === "approved" || job.status === "published"
                             ? "success"
                             : job.status === "pending_approval"
                               ? "warning"
-                              : job.status === "rejected" || job.status === "failed"
-                                ? "danger"
-                                : "neutral"
+                              : job.status === "saved_for_future"
+                                ? "info"
+                                : job.status === "rejected" || job.status === "failed"
+                                  ? "danger"
+                                  : "neutral"
                         }
                       >
                         {job.status}
                       </Badge>
                     </div>
                     <p className="mt-1 text-xs text-slate-500">
-                      Criado em {formatDateTimeBR(job.created_at)}
-                      {job.scheduled_for ? ` · Previsto para ${formatDateTimeBR(job.scheduled_for)}` : ""}
+                      {job.marketplace_name} · Criado em {formatDateTimeBR(job.created_at)}
+                      {job.scheduled_for
+                        ? ` · Previsto para ${formatDateTimeBR(job.scheduled_for)}`
+                        : ""}
                     </p>
                   </div>
                 </div>
 
-                <div className="whitespace-pre-wrap rounded-lg border border-slate-100 bg-slate-50 p-3 text-sm text-slate-800">
-                  {job.caption}
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
+                  {job.signedCreativeUrl ? (
+                    <div className="overflow-hidden rounded-lg border border-slate-200 bg-slate-50 p-2">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={job.signedCreativeUrl}
+                        alt={`Arte de ${job.product_title}`}
+                        className="max-h-56 w-full object-contain"
+                      />
+                    </div>
+                  ) : null}
+
+                  <div className={job.signedCreativeUrl ? "md:col-span-3" : "md:col-span-4"}>
+                    {editingId === job.id ? (
+                      <div className="space-y-2">
+                        <Textarea
+                          rows={6}
+                          value={editingText}
+                          onChange={(e) => setEditingText(e.target.value)}
+                        />
+                        <div className="flex justify-end gap-2">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => setEditingId(null)}
+                          >
+                            Cancelar
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            disabled={isPending}
+                            onClick={() => handleSaveEdit(job.id)}
+                          >
+                            <Save className="h-3.5 w-3.5" />
+                            Salvar edição
+                          </Button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="whitespace-pre-wrap rounded-lg border border-slate-100 bg-slate-50 p-3 text-sm text-slate-800">
+                        {job.caption}
+                      </div>
+                    )}
+                  </div>
                 </div>
 
                 {job.rejection_reason ? (
@@ -323,9 +494,50 @@ export function ApprovalCenter({
                         onClick={() => handleDecision(job.id, "approved")}
                       >
                         <Check className="h-3.5 w-3.5" />
-                        Aprovar oferta
+                        Aprovar
                       </Button>
                     ) : null}
+
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={isPending}
+                      onClick={() => {
+                        setEditingId(job.id);
+                        setEditingText(job.caption);
+                      }}
+                    >
+                      <Edit3 className="h-3.5 w-3.5" />
+                      Editar
+                    </Button>
+
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={isPending || regeneratingId === job.id}
+                      onClick={() => handleRegenerateJobCaption(job)}
+                    >
+                      <RefreshCw
+                        className={`h-3.5 w-3.5 ${regeneratingId === job.id ? "animate-spin" : ""}`}
+                      />
+                      Gerar novamente
+                    </Button>
+
+                    {job.status !== "saved_for_future" ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={isPending}
+                        onClick={() => handleDecision(job.id, "saved_for_future")}
+                      >
+                        <Bookmark className="h-3.5 w-3.5" />
+                        Salvar para futuro
+                      </Button>
+                    ) : null}
+
                     {job.status !== "rejected" ? (
                       <Button
                         type="button"
@@ -338,6 +550,7 @@ export function ApprovalCenter({
                         Rejeitar
                       </Button>
                     ) : null}
+
                     {job.status !== "draft" ? (
                       <Button
                         type="button"
@@ -347,7 +560,7 @@ export function ApprovalCenter({
                         onClick={() => handleDecision(job.id, "draft")}
                       >
                         <RotateCcw className="h-3.5 w-3.5" />
-                        Devolver para rascunho
+                        Rascunho
                       </Button>
                     ) : null}
                   </div>

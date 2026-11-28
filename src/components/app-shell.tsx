@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useState, type ComponentType, type ReactNode } from "react";
 import {
   BarChart3,
+  Bot,
   CalendarDays,
   CheckSquare,
   LayoutDashboard,
@@ -34,6 +35,12 @@ interface NavItem {
 
 const NAV_ITEMS: NavItem[] = [
   { href: "/", label: "Dashboard", shortLabel: "Início", icon: LayoutDashboard },
+  {
+    href: "/central-inteligencia",
+    label: "Central de Inteligência",
+    shortLabel: "IA",
+    icon: Bot,
+  },
   { href: "/produtos/novo", label: "Novo achadinho", shortLabel: "Novo", icon: PlusCircle },
   { href: "/produtos", label: "Produtos", shortLabel: "Produtos", icon: Package },
   { href: "/radar", label: "Radar de ofertas", shortLabel: "Radar", icon: Radar },
@@ -48,7 +55,7 @@ const NAV_ITEMS: NavItem[] = [
   { href: "/configuracoes", label: "Configurações", shortLabel: "Config.", icon: Settings },
 ];
 
-const MOBILE_BOTTOM_ITEMS = [NAV_ITEMS[0]!, NAV_ITEMS[1]!, NAV_ITEMS[2]!, NAV_ITEMS[5]!, NAV_ITEMS[12]!];
+const MOBILE_BOTTOM_ITEMS = [NAV_ITEMS[0]!, NAV_ITEMS[1]!, NAV_ITEMS[2]!, NAV_ITEMS[6]!, NAV_ITEMS[13]!];
 
 export function AppShell({
   userEmail,

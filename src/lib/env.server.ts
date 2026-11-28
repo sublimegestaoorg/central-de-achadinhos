@@ -2,6 +2,8 @@ import "server-only";
 
 export interface ServerEnvStatus {
   hasServiceRoleKey: boolean;
+  hasTokenEncryptionKey: boolean;
+  hasCronSecret: boolean;
   configuredIntegrations: {
     mercadolivre: boolean;
     shopee: boolean;
@@ -18,6 +20,8 @@ export interface ServerEnvStatus {
 export function getServerEnvStatus(): ServerEnvStatus {
   return {
     hasServiceRoleKey: Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()),
+    hasTokenEncryptionKey: Boolean(process.env.TOKEN_ENCRYPTION_KEY?.trim()),
+    hasCronSecret: Boolean(process.env.CRON_SECRET?.trim()),
     configuredIntegrations: {
       mercadolivre: Boolean(
         process.env.MERCADOLIVRE_CLIENT_ID?.trim() &&
