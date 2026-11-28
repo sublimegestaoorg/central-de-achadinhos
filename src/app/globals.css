@@ -1,0 +1,27 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --brand-primary: #18181b;
+  --brand-primary-foreground: #ffffff;
+  --brand-secondary: #f4f4f5;
+  --brand-secondary-foreground: #18181b;
+  --brand-accent: #3f3f46;
+  --brand-font-family: var(--font-inter);
+}
+
+html,
+body {
+  min-height: 100%;
+  background-color: #f8fafc;
+  color: #0f172a;
+  font-family: var(--brand-font-family), system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+@layer utilities {
+  .brand-ring {
+    --tw-ring-color: var(--brand-primary);
+  }
+}
