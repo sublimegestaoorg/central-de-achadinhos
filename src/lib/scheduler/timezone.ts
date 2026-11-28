@@ -1,5 +1,3 @@
-import crypto from "node:crypto";
-
 export const APP_TIMEZONE = "America/Sao_Paulo";
 
 /**
@@ -34,22 +32,6 @@ export function formatSaoPauloDateTime(iso: string | null | undefined): string {
     dateStyle: "short",
     timeStyle: "short",
   }).format(date);
-}
-
-/**
- * Gera chave de idempotência determinística por job + conteúdo aprovado + janela de agendamento
- * para impedir publicações duplicadas em reprocessamentos ou concorrência de workers.
- */
-export function buildPublicationIdempotencyKey(params: {
-  publicationJobId: string;
-  approvedContentHash: string;
-  channelId: string;
-  scheduledForIso?: string | null;
-}): string {
-  const raw = `${params.publicationJobId}:${params.channelId}:${params.approvedContentHash}:${
-    params.scheduledForIso ?? "immediate"
-  }`;
-  return `pub_${crypto.createHash("sha256").update(raw).digest("hex").slice(0, 32)}`;
 }
 
 export function computeNextRetryIso(attemptCount: number, nowMs = Date.now()): string {

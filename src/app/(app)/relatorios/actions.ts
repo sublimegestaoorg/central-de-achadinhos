@@ -43,7 +43,7 @@ export async function createManualFinancialRecordAction(
   input: z.infer<typeof manualFinancialSchema>
 ): Promise<AnalyticsActionResult> {
   const ctx = await getAuth();
-  if ("error" in ctx) return { ok: false, message: ctx.error };
+  if ("error" in ctx) return { ok: false, message: ctx.error ?? "Sessão expirada. Faça login novamente." };
 
   const parsed = manualFinancialSchema.safeParse(input);
   if (!parsed.success) {
@@ -121,7 +121,7 @@ export async function updateCommissionStatusAction(
   status: CommissionStatus
 ): Promise<AnalyticsActionResult> {
   const ctx = await getAuth();
-  if ("error" in ctx) return { ok: false, message: ctx.error };
+  if ("error" in ctx) return { ok: false, message: ctx.error ?? "Sessão expirada. Faça login novamente." };
 
   const nowIso = new Date().toISOString();
   const patch: Record<string, unknown> = { status };
@@ -154,7 +154,7 @@ export async function recordManualChannelMetricsAction(input: {
   notes?: string;
 }): Promise<AnalyticsActionResult> {
   const ctx = await getAuth();
-  if ("error" in ctx) return { ok: false, message: ctx.error };
+  if ("error" in ctx) return { ok: false, message: ctx.error ?? "Sessão expirada. Faça login novamente." };
 
   const { error } = await ctx.supabase.from("channel_insights").insert({
     user_id: ctx.user.id,
@@ -180,7 +180,7 @@ export async function recordManualChannelMetricsAction(input: {
 
 export async function refreshRecommendationsAction(): Promise<AnalyticsActionResult> {
   const ctx = await getAuth();
-  if ("error" in ctx) return { ok: false, message: ctx.error };
+  if ("error" in ctx) return { ok: false, message: ctx.error ?? "Sessão expirada. Faça login novamente." };
   const { supabase, user } = ctx;
 
   const [prodsRes, linksRes, salesRes, commsRes, mktsRes, offersRes, chRes] = await Promise.all([
@@ -301,7 +301,7 @@ export async function updateRecommendationStatusAction(
   status: RecommendationStatus
 ): Promise<AnalyticsActionResult> {
   const ctx = await getAuth();
-  if ("error" in ctx) return { ok: false, message: ctx.error };
+  if ("error" in ctx) return { ok: false, message: ctx.error ?? "Sessão expirada. Faça login novamente." };
 
   const { error } = await ctx.supabase
     .from("ai_recommendations")

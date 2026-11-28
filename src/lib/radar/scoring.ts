@@ -96,7 +96,7 @@ export function calculateOfferScore(input: OfferScoreInput): ComputedOfferScore 
 
   // 2. Evolução do preço observado pelo sistema
   let evoRatio = 0.2;
-  let evoNote = pc.historicalStatusNote;
+  const evoNote = pc.historicalStatusNote;
   if (pc.canClaimHistoricalLow) {
     evoRatio = 1;
   } else if ((pc.dropVsObservedAvgPercent ?? 0) >= 15) {
